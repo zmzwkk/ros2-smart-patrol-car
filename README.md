@@ -14,6 +14,18 @@
 
 ---
 
+## 建图效果展示（SLAM Toolbox）
+
+室内走廊大回环实测建图结果如下（分辨率 `0.05 m/pixel`，尺寸 `320×329`，经保墙去噪处理后墙体方正闭合、走廊通畅无噪点）：
+
+![SLAM Toolbox 室内走廊建图效果 (my_map3)](docs/images/my_map3.png)
+
+仓库内已附带该示例地图的原始 ROS2 栅格图与元数据，可直接用于本地测试与可视化验证：
+- 栅格灰度图：[maps/my_map3.pgm](maps/my_map3.pgm)
+- 地图元数据：[maps/my_map3.yaml](maps/my_map3.yaml)
+
+---
+
 ## 系统端到端架构
 
 ```mermaid
@@ -98,7 +110,12 @@ ros2-smart-patrol-car/
 ├── stm32_firmware/                      # STM32F103C6T6 C 语言固件源码 (Motor / USART / MPU6050 / Main)
 ├── udev/
 │   └── 99-patrol-car.rules              # 固定 /dev/ydlidar /dev/stm32_car /dev/imu_usb 别名规则
+├── maps/
+│   ├── my_map3.pgm                      # 实车 SLAM Toolbox 建图示例 (320x329 去噪栅格图)
+│   └── my_map3.yaml                     # 地图元数据 (resolution: 0.05m)
 └── docs/
+    ├── images/
+    │   └── my_map3.png                  # 建图效果 PNG 预览图
     ├── architecture_and_troubleshooting.md  # 核心链路、关键源码讲解与实车排障全记录
     └── flowchart_walkthrough.md             # 按流程图逐节点拆解与端到端时序图
 ```
@@ -162,7 +179,7 @@ colcon build --packages-select patrol_car_bringup --symlink-install
   ```bash
   source /opt/ros/humble/setup.bash
   source ~/patrol_ws/install/setup.bash
-  ros2 launch patrol_car_bringup navigation.launch.py map:=~/maps/your_map.yaml
+  ros2 launch patrol_car_bringup navigation.launch.py map:=~/maps/my_map3.yaml
   ```
 - **PC / WSL2 RViz2 监控与指点导航**：
   ```bash
