@@ -307,7 +307,7 @@ void Motor_SetVelocity(int16_t vx_mm_s, int16_t vth_mrad_s)
 - **解决方案**：先备份原始文件到 `/home/ros2/maps/backup/my_map3_orig.*`，再对 `my_map3.pgm` 做**保墙去噪**（清除 **338 处孤立噪点团块 / 518 像素** 与 **118 处单像素凸起毛刺**，填补 **648 处孔洞**），严格保留 `320×329` 尺寸与 `origin: [-4.94, -10.5, 0]`。
 - **效果**：所有墙体保持完整无断裂，既有 `my_map3.waypoints.json` 航点坐标无需重标。
 
-![去噪后的 my_map3 栅格地图](images/my_map3.png)
+![去噪后的 my_map3 栅格地图](images/my_map3_fitted.png)
 
 #### 问题 3：工作包内找不到 `map` 文件夹 & 是否必须在网页切换导航模式
 - **疑问/痛点**：用户检查 `patrol_ws` 代码包时未见地图目录，且不确定是否必须打开网页端才能启动导航。

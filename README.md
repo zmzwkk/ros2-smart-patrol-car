@@ -18,7 +18,7 @@
 
 室内走廊大回环实测建图结果如下（分辨率 `0.05 m/pixel`，尺寸 `320×329`，经保墙去噪处理后墙体方正闭合、走廊通畅无噪点）：
 
-![SLAM Toolbox 室内走廊建图效果 (my_map3)](docs/images/my_map3.png)
+![SLAM Toolbox 室内走廊建图效果 (my_map3)](docs/images/my_map3_fitted.png)
 
 仓库内已附带该示例地图的原始 ROS2 栅格图与元数据，可直接用于本地测试与可视化验证：
 - 栅格灰度图：[maps/my_map3.pgm](maps/my_map3.pgm)
@@ -115,7 +115,7 @@ ros2-smart-patrol-car/
 │   └── my_map3.yaml                     # 地图元数据 (resolution: 0.05m)
 └── docs/
     ├── images/
-    │   └── my_map3.png                  # 建图效果 PNG 预览图
+    │   └── my_map3_fitted.png           # 建图效果 PNG 预览图
     ├── architecture_and_troubleshooting.md  # 核心链路、关键源码讲解与实车排障全记录
     └── flowchart_walkthrough.md             # 按流程图逐节点拆解与端到端时序图
 ```
