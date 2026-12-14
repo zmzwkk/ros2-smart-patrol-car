@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>智能巡检小车控制台</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 12px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .container { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .title-wrap h1 { font-size: 1.15rem; font-weight: 700; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #0f172a;
+      border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+    .dot.online { background: var(--green); }
+    .telemetry {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .telemetry span strong { color: var(--text); font-family: monospace; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    h2 { font-size: 0.96rem; margin-bottom: 10px; color: var(--primary); font-weight: 600; }
+
+    /* Mode buttons */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.active-manual { background: rgba(56, 189, 248, 0.2); border-color: var(--primary); color: #bae6fd; }
+    .btn.active-mapping { background: rgba(245, 158, 11, 0.2); border-color: var(--amber); color: #fde68a; }
+    .btn.active-auto_avoid { background: rgba(168, 85, 247, 0.2); border-color: var(--purple); color: #e9d5ff; }
+    .btn.active-patrol { background: rgba(34, 197, 94, 0.2); border-color: var(--green); color: #bbf7d0; }
+
+    .btn-stop {
+      width: 100%;
+      padding: 12px;
+      background: var(--red);
+      border-color: #dc2626;
+      color: #fff;
+      font-size: 1rem;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+    .btn-stop:hover { background: #dc2626; }
+
+    .subpanel {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row input[type="text"], .row select {
+      flex: 1;
+      min-width: 120px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+    .btn-sm { padding: 8px 12px; font-size: 0.84rem; }
+    .btn-accent { background: #0284c7; border-color: #0369a1; }
+    .btn-green { background: #16a34a; border-color: #15803d; }
+
+    /* Joystick */
+    .joystick-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .canvas-box {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      touch-action: none;
+    }
+    #joystickCanvas {
+      width: 240px;
+      height: 240px;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    .joystick-locked {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .sliders {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .slider-row { display: flex; align-items: center; gap: 8px; }
+    .slider-row label { width: 112px; }
+    .slider-row input[type="range"] { flex: 1; }
+    .slider-row span { width: 58px; text-align: right; color: var(--text); font-family: monospace; }
+
+    /* Visualization */
+    .viz-grid {
+      display: grid;
+      grid-template-columns: 260px 300px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .viz-grid { grid-template-columns: 1fr 1fr; }
+      .map-box { grid-column: 1 / -1; }
+    }
+    @media (max-width: 680px) {
+      .viz-grid { grid-template-columns: 1fr; }
+    }
+    .radar-box, .imu-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    #radarCanvas {
+      width: 260px;
+      height: 260px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    #imuCanvas {
+      width: 260px;
+      height: 220px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: block;
+    }
+    .imu-header-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .imu-metrics {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .imu-metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .imu-metric-row strong {
+      color: var(--text);
+      font-family: monospace;
+      font-weight: 600;
+    }
+    .imu-metric-row strong.highlight {
+      color: var(--primary);
+    }
+    .map-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .map-frame {
+      min-height: 260px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 6px;
+    }
+    #mapCanvas {
+      max-width: 100%;
+      height: auto;
+      display: none;
+      border-radius: 6px;
+    }
+    #mapCanvas.pick-mode {
+      cursor: crosshair;
+    }
+    .map-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .wp-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      margin-top: 2px;
+    }
+    .wp-opts {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .wp-opts input[type="number"] {
+      width: 58px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 3px 6px;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-family: monospace;
+    }
+    .wp-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-xs { padding: 5px 8px; font-size: 0.76rem; }
+    .btn-pick-active {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--primary);
+      color: #e0f2fe;
+    }
+    .wp-list {
+      max-height: 185px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .wp-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 0.76rem;
+    }
+    .wp-num {
+      min-width: 22px;
+      font-weight: 700;
+      color: var(--primary);
+      font-family: monospace;
+    }
+    .wp-row label {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      color: var(--muted);
+    }
+    .wp-row input[type="number"] {
+      width: 58px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 2px 4px;
+      border-radius: 4px;
+      font-size: 0.76rem;
+      font-family: monospace;
+    }
+    .wp-dirty { color: var(--amber); font-weight: 600; }
+    .wp-saved { color: var(--green); }
+    .hint { font-size: 0.8rem; color: var(--muted); }
+    .status-msg {
+      font-size: 0.82rem;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 6px;
+      padding: 6px 10px;
+      min-height: 30px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 顶部状态栏 -->
+    <div class="card header">
+      <div class="title-wrap">
+        <h1>智能巡检小车 Web 控制台</h1>
+        <span class="badge"><span id="connDot" class="dot"></span><span id="connText">连接中...</span></span>
+        <span class="badge">模式: <strong id="modeBadge">manual</strong></span>
+      </div>
+      <div class="telemetry">
+        <span>线速度: <strong id="telVx">0.00</strong> m/s</span>
+        <span>角速度: <strong id="telWz">0.00</strong> rad/s</span>
+        <span>位姿: <strong id="telPose">0.00, 0.00, 0°</strong></span>
+        <span>前方障碍: <strong id="telFront">--</strong> m</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- 模式控制面板 -->
+      <div class="card">
+        <h2>运行模式切换</h2>
+        <button class="btn btn-stop" id="btnStop">急停 STOP (切回手动模式)</button>
+        <div class="mode-grid">
+          <button class="btn" data-mode="manual" id="btn-manual">手动遥控</button>
+          <button class="btn" data-mode="mapping" id="btn-mapping">激光建图 (SLAM)</button>
+          <button class="btn" data-mode="auto_avoid" id="btn-auto_avoid">无图避障巡逻</button>
+          <button class="btn" data-mode="patrol" id="btn-patrol">有图自动巡航</button>
+        </div>
+
+        <div class="status-msg" id="statusMsg">就绪</div>
+
+        <!-- 建图保存面板 -->
+        <div class="subpanel" id="panelMapping" style="display:none;">
+          <div class="hint">建图模式可用右侧摇杆/WASD遥控小车，建图完成后点击保存：</div>
+          <div class="row">
+            <input type="text" id="saveMapName" value="my_map" placeholder="地图名称 (字母/数字/_/-)" />
+            <button class="btn btn-sm btn-accent" id="btnSaveMap">保存地图</button>
+          </div>
+        </div>
+
+        <!-- 自动巡航面板 -->
+        <div class="subpanel">
+          <div class="hint">有图巡航配置 (启动“有图自动巡航”前请选择地图并设置航点)：</div>
+          <div class="row">
+            <select id="mapSelect">
+              <option value="">-- 暂无已保存地图 --</option>
+            </select>
+            <button class="btn btn-sm" id="btnRefreshMaps">刷新</button>
+            <button class="btn btn-sm btn-green" id="btnInitPose" title="把当前小车位置设为地图原点 (0,0,0)">设为原点 (0,0)</button>
+          </div>
+          <div class="wp-editor">
+            <div class="wp-opts">
+              <label style="cursor:pointer;">
+                <input type="checkbox" id="wpLoop" checked style="vertical-align:middle; margin-right:4px;" />循环巡航
+              </label>
+              <label>停留 <input type="number" id="wpStay" min="0" max="60" step="0.5" value="2.0" /> 秒</label>
+              <span id="wpSaveState" class="wp-saved">默认航点</span>
+            </div>
+            <div class="wp-actions">
+              <button class="btn btn-xs" id="btnPickMapWp">地图点选添加</button>
+              <button class="btn btn-xs" id="btnAddWpManual">+ 手动加点</button>
+              <button class="btn btn-xs" id="btnAddWpPose">+ 当前位姿</button>
+              <button class="btn btn-xs" id="btnClearWps">清空</button>
+              <button class="btn btn-xs btn-accent" id="btnSaveWps">保存航点</button>
+            </div>
+            <div class="wp-list" id="wpList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 虚拟摇杆面板 -->
+      <div class="card">
+        <h2>虚拟摇杆控制 <span class="hint">(支持触屏拖动 / 鼠标 / W A S D + 空格急停)</span></h2>
+        <div class="joystick-wrap">
+          <div class="canvas-box" id="joystickBox">
+            <canvas id="joystickCanvas" width="240" height="240"></canvas>
+          </div>
+          <div class="row">
+            <span class="hint">
+              输出: vx=<strong id="joyVx">0.00</strong> m/s, wz=<strong id="joyWz">0.00</strong> rad/s
+              (<span id="joyZoneState">待命 (无死区)</span>)
+            </span>
+          </div>
+          <div class="sliders">
+            <div class="slider-row">
+              <label for="maxVxRange">最大线速度:</label>
+              <input type="range" id="maxVxRange" min="0.10" max="0.40" step="0.02" value="0.34" />
+              <span id="maxVxVal">0.34</span>
+            </div>
+            <div class="slider-row">
+              <label for="minVxRange">起转补偿速度:</label>
+              <input type="range" id="minVxRange" min="0.00" max="0.36" step="0.01" value="0.28" />
+              <span id="minVxVal">0.28</span>
+            </div>
+            <div class="slider-row">
+              <label for="maxWzRange">最大角速度:</label>
+              <input type="range" id="maxWzRange" min="0.40" max="1.80" step="0.10" value="1.40" />
+              <span id="maxWzVal">1.40</span>
+            </div>
+            <div class="slider-row">
+              <label for="invertReverseSteer" style="width:auto; cursor:pointer;">
+                <input type="checkbox" id="invertReverseSteer" checked autocomplete="off" style="vertical-align:middle; margin-right:6px;" />
+                倒车匹配视觉方向 (左下=左后倒车，右下=右后倒车)
+              </label>
+            </div>
+            <div class="slider-row">
+              <label for="mappingSlowMode" style="width:auto; cursor:pointer;">
+                <input type="checkbox" id="mappingSlowMode" checked autocomplete="off" style="vertical-align:middle; margin-right:6px;" />
+                建图慢速防重影 (建图模式自动限速: 转向 ≤ 0.70 rad/s)
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 实时雷达、IMU 姿态与地图预览 -->
+    <div class="card">
+      <h2>实时感知视图</h2>
+      <div class="viz-grid">
+        <div class="radar-box">
+          <canvas id="radarCanvas" width="260" height="260"></canvas>
+          <span class="hint">YDLidar X3 俯视雷达 (半径 4m)</span>
+        </div>
+        <div class="imu-box">
+          <div class="imu-header-row">
+            <span>IMU 实时形态: <strong id="imuSourceText">等待数据...</strong></span>
+            <button class="btn btn-sm" id="btnZeroImuYaw" style="padding:4px 8px; font-size:0.75rem;">归零偏航</button>
+          </div>
+          <canvas id="imuCanvas" width="260" height="220"></canvas>
+          <div class="imu-metrics">
+            <div class="imu-metric-row">
+              <span>姿态 R/P/Y</span>
+              <strong id="imuRpy">0.0°, 0.0°, 0.0°</strong>
+            </div>
+            <div class="imu-metric-row">
+              <span>角速度 (rad/s)</span>
+              <strong id="imuGyro" class="highlight">0.00, 0.00, 0.00</strong>
+            </div>
+            <div class="imu-metric-row">
+              <span>加速度 (m/s²)</span>
+              <strong id="imuAccel">0.00, 0.00, 0.00</strong>
+            </div>
+            <div class="imu-metric-row">
+              <span>四元数 (w,x,y,z)</span>
+              <strong id="imuQuat">1.00, 0.00, 0.00, 0.00</strong>
+            </div>
+          </div>
+        </div>
+        <div class="map-box">
+          <div class="map-frame">
+            <canvas id="mapCanvas" width="520" height="360"></canvas>
+            <span class="hint" id="mapPlaceholder">切换到“激光建图”或选择已保存地图后，此处将显示栅格地图与巡航航点</span>
+          </div>
+          <div class="map-toolbar">
+            <span id="mapCoordHint">提示: 开启“地图点选添加”后点击地图白色空地即可加入航点</span>
+            <span id="mapResolutionInfo"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODE_NAMES = {
+      manual: '手动遥控',
+      mapping: '激光建图',
+      auto_avoid: '无图避障巡逻',
+      patrol: '有图自动巡航'
+    };
+
+    let currentMode = 'manual';
+    let joyNormX = 0; // -1..1 (right positive on canvas -> negative angular_z)
+    let joyNormY = 0; // -1..1 (up negative on canvas -> positive linear_x)
+    let joyDragging = false;
+    let activePointerId = null;
+    let lastSentNonZero = false;
+    let cmdInFlight = false;
+    let pendingCmd = null;
+    let cmdFailCount = 0;
+    let statusInFlight = false;
+    let imuInFlight = false;
+    let imuYawOffsetRad = 0;
+    let latestImuData = null;
+    const keysDown = new Set();
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 1000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    const joyCanvas = document.getElementById('joystickCanvas');
+    const joyCtx = joyCanvas.getContext('2d');
+    const joyBox = document.getElementById('joystickBox');
+    const radarCanvas = document.getElementById('radarCanvas');
+    const radarCtx = radarCanvas.getContext('2d');
+    const imuCanvas = document.getElementById('imuCanvas');
+    const imuCtx = imuCanvas.getContext('2d');
+    const mapCanvas = document.getElementById('mapCanvas');
+    const mapCtx = mapCanvas.getContext('2d');
+    const mapPlaceholder = document.getElementById('mapPlaceholder');
+    const mapCoordHint = document.getElementById('mapCoordHint');
+    const mapResolutionInfo = document.getElementById('mapResolutionInfo');
+    const mapSelect = document.getElementById('mapSelect');
+    const wpLoopInput = document.getElementById('wpLoop');
+    const wpStayInput = document.getElementById('wpStay');
+    const wpSaveState = document.getElementById('wpSaveState');
+    const wpListEl = document.getElementById('wpList');
+    const btnPickMapWp = document.getElementById('btnPickMapWp');
+
+    let waypoints = [];
+    let waypointsDirty = false;
+    let pickWaypointMode = false;
+    let loadedWaypointsMap = '';
+    let lastPreviewMap = '';
+    let mapMeta = null;
+    let mapDrawRect = null;
+    let mapImageReady = false;
+    let latestOdom = { x: 0, y: 0, yaw_deg: 0 };
+    const mapImageObj = new Image();
+    mapImageObj.onload = () => {
+      mapImageReady = true;
+      mapCanvas.style.display = 'block';
+      mapPlaceholder.style.display = 'none';
+      drawMapCanvas();
+    };
+    mapImageObj.onerror = () => {
+      mapImageReady = false;
+    };
+
+    const maxVxRange = document.getElementById('maxVxRange');
+    const minVxRange = document.getElementById('minVxRange');
+    const maxWzRange = document.getElementById('maxWzRange');
+    const invertReverseSteer = document.getElementById('invertReverseSteer');
+    const mappingSlowMode = document.getElementById('mappingSlowMode');
+
+    maxVxRange.oninput = () => {
+      document.getElementById('maxVxVal').textContent = Number(maxVxRange.value).toFixed(2);
+      drawJoystick();
+    };
+    minVxRange.oninput = () => {
+      document.getElementById('minVxVal').textContent = Number(minVxRange.value).toFixed(2);
+      drawJoystick();
+    };
+    maxWzRange.oninput = () => {
+      document.getElementById('maxWzVal').textContent = Number(maxWzRange.value).toFixed(2);
+      drawJoystick();
+    };
+    invertReverseSteer.onchange = () => drawJoystick();
+    mappingSlowMode.onchange = () => drawJoystick();
+
+    function isJoystickAllowed() {
+      return currentMode === 'manual' || currentMode === 'mapping';
+    }
+
+    function drawJoystick() {
+      const w = joyCanvas.width, h = joyCanvas.height;
+      const cx = w / 2, cy = h / 2;
+      const maxR = 86;
+      const rNorm = Math.hypot(joyNormX, joyNormY);
+      const isActive = rNorm > 1e-4;
+
+      joyCtx.clearRect(0, 0, w, h);
+
+      // 外圈底盘
+      joyCtx.beginPath();
+      joyCtx.arc(cx, cy, maxR + 18, 0, Math.PI * 2);
+      joyCtx.fillStyle = '#0f172a';
+      joyCtx.fill();
+      joyCtx.lineWidth = 2;
+      joyCtx.strokeStyle = isJoystickAllowed() ? '#334155' : '#1e293b';
+      joyCtx.stroke();
+
+      // 十字辅助线
+      joyCtx.beginPath();
+      joyCtx.moveTo(cx - maxR, cy); joyCtx.lineTo(cx + maxR, cy);
+      joyCtx.moveTo(cx, cy - maxR); joyCtx.lineTo(cx, cy + maxR);
+      joyCtx.strokeStyle = '#1e293b';
+      joyCtx.lineWidth = 1.5;
+      joyCtx.stroke();
+
+      // 摇杆帽
+      const kx = cx + joyNormX * maxR;
+      const ky = cy + joyNormY * maxR;
+      joyCtx.beginPath();
+      joyCtx.arc(kx, ky, 30, 0, Math.PI * 2);
+      if (!isJoystickAllowed()) {
+        joyCtx.fillStyle = '#334155';
+      } else if (!isActive) {
+        joyCtx.fillStyle = '#475569';
+      } else {
+        joyCtx.fillStyle = joyDragging ? '#38bdf8' : '#0284c7';
+      }
+      joyCtx.fill();
+      joyCtx.lineWidth = 3;
+      joyCtx.strokeStyle = isActive ? '#bae6fd' : '#94a3b8';
+      joyCtx.stroke();
+
+      const { vx, wz } = computeTwist();
+      document.getElementById('joyVx').textContent = vx.toFixed(2);
+      document.getElementById('joyWz').textContent = wz.toFixed(2);
+      const maxVx = parseFloat(maxVxRange.value);
+      const effectiveMinVx = Math.min(parseFloat(minVxRange.value), maxVx);
+      const isMappingSlow = (currentMode === 'mapping' && mappingSlowMode && mappingSlowMode.checked);
+      if (isActive) {
+        document.getElementById('joyZoneState').textContent = isMappingSlow
+          ? '建图慢速保护 · 轻转防重影'
+          : `激活 · 起转补偿 ${effectiveMinVx.toFixed(2)} m/s`;
+      } else {
+        document.getElementById('joyZoneState').textContent = isMappingSlow
+          ? '待命 · 建图慢速保护已开启'
+          : '待命 · 轻拉即动';
+      }
+    }
+
+    function computeTwist() {
+      const MIN_START_WZ = 0.45;
+      const maxVx = parseFloat(maxVxRange.value);
+      const maxWz = parseFloat(maxWzRange.value);
+      const minDriveVx = parseFloat(minVxRange.value);
+
+      const r = Math.hypot(joyNormX, joyNormY);
+      if (r < 1e-4) {
+        return { vx: 0, wz: 0 };
+      }
+
+      const ux = joyNormX / r;
+      const uy = joyNormY / r;
+
+      const isMappingSlow = (currentMode === 'mapping' && mappingSlowMode && mappingSlowMode.checked);
+      const effMaxVx = isMappingSlow ? Math.min(maxVx, Math.max(minDriveVx, 0.30)) : maxVx;
+      const effMaxWz = isMappingSlow ? Math.min(maxWz, 0.70) : maxWz;
+
+      const vxFull = -uy * effMaxVx;
+      let wzFull = -ux * effMaxWz;
+
+      // 倒车扇区 (uy > 0.15) 反转角速度，使左下=左后倒车、右下=右后倒车，同时避免纯水平自旋抖动翻转
+      if (invertReverseSteer.checked && uy > 0.15) {
+        wzFull = -wzFull;
+      }
+
+      let sMin = 0.0;
+      if (minDriveVx > 1e-4) {
+        const effMinVx = Math.min(minDriveVx, effMaxVx);
+        const effMinWz = Math.min(MIN_START_WZ, effMaxWz);
+        const linRatio = effMinVx > 1e-4 ? Math.abs(vxFull) / effMinVx : 0.0;
+        const angRatio = effMinWz > 1e-4 ? Math.abs(wzFull) / effMinWz : 0.0;
+        const startEffortFull = Math.hypot(linRatio, angRatio);
+        sMin = startEffortFull > 1e-6 ? Math.min(1.0, 1.0 / startEffortFull) : 0.0;
+      }
+      const scale = sMin + (1.0 - sMin) * Math.min(1.0, r);
+
+      return {
+        vx: vxFull * scale,
+        wz: wzFull * scale,
+      };
+    }
+
+    function updateJoystickFromPointer(clientX, clientY) {
+      const rect = joyCanvas.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = 86 * (rect.width / joyCanvas.width);
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyNormX = dx / maxR;
+      joyNormY = dy / maxR;
+      drawJoystick();
+    }
+
+    function resetJoystick() {
+      joyDragging = false;
+      activePointerId = null;
+      joyNormX = 0;
+      joyNormY = 0;
+      drawJoystick();
+      sendCmdVel(0, 0, true);
+    }
+
+    joyCanvas.addEventListener('pointerdown', (e) => {
+      if (!isJoystickAllowed()) return;
+      e.preventDefault();
+      joyDragging = true;
+      activePointerId = e.pointerId;
+      joyCanvas.setPointerCapture(e.pointerId);
+      updateJoystickFromPointer(e.clientX, e.clientY);
+      const { vx, wz } = computeTwist();
+      sendCmdVel(vx, wz, true);
+    });
+
+    joyCanvas.addEventListener('pointermove', (e) => {
+      if (!joyDragging || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      updateJoystickFromPointer(e.clientX, e.clientY);
+    });
+
+    joyCanvas.addEventListener('pointerup', (e) => {
+      if (e.pointerId === activePointerId) resetJoystick();
+    });
+    joyCanvas.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === activePointerId) resetJoystick();
+    });
+
+    // 桌面端 WASD 键盘辅助控制
+    function updateKeyboardJoystick() {
+      if (joyDragging || !isJoystickAllowed()) return;
+      let x = 0, y = 0;
+      if (keysDown.has('w')) y -= 1;
+      if (keysDown.has('s')) y += 1;
+      if (keysDown.has('a')) x -= 1;
+      if (keysDown.has('d')) x += 1;
+      const len = Math.hypot(x, y);
+      if (len > 1) { x /= len; y /= len; }
+      joyNormX = x;
+      joyNormY = y;
+      drawJoystick();
+      if (x === 0 && y === 0) sendCmdVel(0, 0, true);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === ' ') {
+        e.preventDefault();
+        triggerStop();
+        return;
+      }
+      if (['w', 'a', 's', 'd'].includes(k)) {
+        keysDown.add(k);
+        updateKeyboardJoystick();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (keysDown.delete(k)) updateKeyboardJoystick();
+    });
+    window.addEventListener('blur', () => {
+      keysDown.clear();
+      if (joyDragging || lastSentNonZero || joyNormX !== 0 || joyNormY !== 0) {
+        resetJoystick();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        keysDown.clear();
+        if (joyDragging || lastSentNonZero || joyNormX !== 0 || joyNormY !== 0) {
+          resetJoystick();
+        }
+      }
+    });
+
+    async function sendCmdVel(vx, wz, force = false) {
+      if (!isJoystickAllowed()) return;
+      const isZero = (vx === 0 && wz === 0);
+      if (isZero && !lastSentNonZero && !force) return;
+      if (cmdInFlight) {
+        pendingCmd = { vx, wz, force: force || isZero };
+        return;
+      }
+      cmdInFlight = true;
+      lastSentNonZero = !isZero;
+      try {
+        const res = await fetchWithTimeout('/api/cmd_vel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            linear_x: vx,
+            angular_z: wz,
+            mapping_slow: Boolean(mappingSlowMode && mappingSlowMode.checked),
+          })
+        }, 800);
+        if (res.status === 409) {
+          const data = await res.json().catch(() => ({}));
+          document.getElementById('statusMsg').textContent = data.message || '当前模式锁定摇杆';
+        } else if (res.ok) {
+          cmdFailCount = 0;
+        }
+      } catch (_) {
+        cmdFailCount += 1;
+        if (cmdFailCount >= 2) {
+          document.getElementById('connDot').classList.remove('online');
+          document.getElementById('connText').textContent = '通信抖动';
+        }
+      } finally {
+        cmdInFlight = false;
+        if (pendingCmd) {
+          const next = pendingCmd;
+          pendingCmd = null;
+          sendCmdVel(next.vx, next.wz, next.force);
+        }
+      }
+    }
+
+    // 10Hz 遥杆心跳发送
+    setInterval(() => {
+      if (!isJoystickAllowed()) return;
+      const { vx, wz } = computeTwist();
+      if (joyDragging || keysDown.size > 0) {
+        sendCmdVel(vx, wz, true);
+      } else if (lastSentNonZero) {
+        sendCmdVel(0, 0, true);
+      }
+    }, 100);
+
+    async function switchMode(targetMode) {
+      const mapName = mapSelect.value;
+      if (targetMode === 'patrol') {
+        if (!mapName) {
+          document.getElementById('statusMsg').textContent = '请先建图并保存地图，或从下拉框选择已有地图后再启动自动巡航！';
+          return;
+        }
+        if (waypointsDirty) {
+          const savedOk = await saveWaypoints();
+          if (!savedOk) return;
+        }
+      }
+      document.getElementById('statusMsg').textContent = `正在切换到 ${MODE_NAMES[targetMode] || targetMode}...`;
+      try {
+        const res = await fetch('/api/mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: targetMode, map_name: mapName })
+        });
+        const data = await res.json();
+        document.getElementById('statusMsg').textContent = data.message || (res.ok ? '切换成功' : '切换失败');
+        await fetchStatus();
+      } catch (e) {
+        document.getElementById('statusMsg').textContent = '网络请求失败: ' + e;
+      }
+    }
+
+    async function triggerStop() {
+      joyDragging = false;
+      keysDown.clear();
+      joyNormX = 0; joyNormY = 0;
+      drawJoystick();
+      try {
+        const res = await fetch('/api/stop', { method: 'POST' });
+        const data = await res.json();
+        document.getElementById('statusMsg').textContent = data.message || '已急停并切回手动模式';
+        await fetchStatus();
+      } catch (e) {
+        document.getElementById('statusMsg').textContent = '急停请求失败: ' + e;
+      }
+    }
+
+    document.getElementById('btnStop').onclick = triggerStop;
+    document.querySelectorAll('[data-mode]').forEach((btn) => {
+      btn.onclick = () => switchMode(btn.getAttribute('data-mode'));
+    });
+
+    document.getElementById('btnSaveMap').onclick = async () => {
+      const name = document.getElementById('saveMapName').value.trim();
+      if (!name) return;
+      document.getElementById('statusMsg').textContent = `正在保存地图 ${name}...`;
+      try {
+        const res = await fetch('/api/save_map', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ map_name: name })
+        });
+        const data = await res.json();
+        document.getElementById('statusMsg').textContent = data.message || '操作完成';
+        await fetchStatus();
+      } catch (e) {
+        document.getElementById('statusMsg').textContent = '保存地图失败: ' + e;
+      }
+    };
+
+    document.getElementById('btnInitPose').onclick = async () => {
+      try {
+        const res = await fetch('/api/set_initial_pose', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ x: 0.0, y: 0.0, yaw_deg: 0.0 })
+        });
+        const data = await res.json();
+        document.getElementById('statusMsg').textContent = data.message || '已发布初始位姿';
+      } catch (e) {
+        document.getElementById('statusMsg').textContent = '设置初始位姿失败: ' + e;
+      }
+    };
+
+    document.getElementById('btnRefreshMaps').onclick = () => {
+      lastPreviewMap = '';
+      loadedWaypointsMap = '';
+      fetchStatus();
+    };
+
+    function mapPixelToWorld(px, py, meta) {
+      return {
+        x: meta.origin_x + px * meta.resolution,
+        y: meta.origin_y + (meta.height - py) * meta.resolution,
+      };
+    }
+
+    function worldToMapPixel(wx, wy, meta) {
+      return {
+        px: (wx - meta.origin_x) / meta.resolution,
+        py: meta.height - (wy - meta.origin_y) / meta.resolution,
+      };
+    }
+
+    function setWaypointsDirty(dirty, label = '') {
+      waypointsDirty = dirty;
+      if (dirty) {
+        wpSaveState.textContent = label || '未保存 (请点击保存)';
+        wpSaveState.className = 'wp-dirty';
+      } else {
+        wpSaveState.textContent = label || '已保存';
+        wpSaveState.className = 'wp-saved';
+      }
+    }
+
+    function renderWaypointList() {
+      wpListEl.innerHTML = '';
+      if (!waypoints || waypoints.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'hint';
+        empty.textContent = '暂无航点，点击“地图点选添加”或“+ 手动加点”';
+        wpListEl.appendChild(empty);
+        drawMapCanvas();
+        return;
+      }
+
+      waypoints.forEach((wp, idx) => {
+        const row = document.createElement('div');
+        row.className = 'wp-row';
+
+        const num = document.createElement('span');
+        num.className = 'wp-num';
+        num.textContent = `#${idx + 1}`;
+        row.appendChild(num);
+
+        const makeInput = (labelText, val, step, onChange) => {
+          const lbl = document.createElement('label');
+          lbl.textContent = labelText;
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.step = step;
+          inp.value = Number(val);
+          inp.onchange = () => {
+            const v = parseFloat(inp.value);
+            if (!Number.isFinite(v)) {
+              inp.value = Number(val);
+              return;
+            }
+            onChange(v);
+            setWaypointsDirty(true);
+            drawMapCanvas();
+          };
+          lbl.appendChild(inp);
+          return lbl;
+        };
+
+        row.appendChild(makeInput('X', wp.x, '0.05', (v) => { wp.x = Number(v.toFixed(3)); }));
+        row.appendChild(makeInput('Y', wp.y, '0.05', (v) => { wp.y = Number(v.toFixed(3)); }));
+        row.appendChild(makeInput('角', wp.yaw_deg, '5', (v) => { wp.yaw_deg = Number(v.toFixed(1)); }));
+
+        const mkBtn = (txt, title, fn, disabled = false) => {
+          const b = document.createElement('button');
+          b.className = 'btn btn-xs';
+          b.textContent = txt;
+          b.title = title;
+          b.disabled = disabled;
+          b.onclick = fn;
+          return b;
+        };
+
+        row.appendChild(mkBtn('↑', '上移', () => {
+          if (idx === 0) return;
+          [waypoints[idx - 1], waypoints[idx]] = [waypoints[idx], waypoints[idx - 1]];
+          setWaypointsDirty(true);
+          renderWaypointList();
+        }, idx === 0));
+
+        row.appendChild(mkBtn('↓', '下移', () => {
+          if (idx >= waypoints.length - 1) return;
+          [waypoints[idx + 1], waypoints[idx]] = [waypoints[idx], waypoints[idx + 1]];
+          setWaypointsDirty(true);
+          renderWaypointList();
+        }, idx >= waypoints.length - 1));
+
+        row.appendChild(mkBtn('×', '删除', () => {
+          waypoints.splice(idx, 1);
+          setWaypointsDirty(true);
+          renderWaypointList();
+        }));
+
+        wpListEl.appendChild(row);
+      });
+      drawMapCanvas();
+    }
+
+    async function loadWaypointsForMap(mapName) {
+      if (!mapName) {
+        loadedWaypointsMap = '';
+        waypoints = [];
+        setWaypointsDirty(false, '未选地图');
+        renderWaypointList();
+        return;
+      }
+      loadedWaypointsMap = mapName;
+      try {
+        const res = await fetchWithTimeout(`/api/waypoints?map_name=${encodeURIComponent(mapName)}`, {}, 1500);
+        if (!res.ok) return;
+        const data = await res.json();
+        waypoints = Array.isArray(data.waypoints) ? data.waypoints : [];
+        wpLoopInput.checked = data.loop !== false;
+        wpStayInput.value = Number(data.stay_seconds !== undefined ? data.stay_seconds : 2.0).toFixed(1);
+        setWaypointsDirty(false, data.is_default ? '默认航点(未保存)' : '已加载');
+        renderWaypointList();
+      } catch (_) {}
+    }
+
+    async function saveWaypoints() {
+      const mapName = mapSelect.value;
+      if (!mapName) {
+        document.getElementById('statusMsg').textContent = '请先在下拉框选择地图后再保存航点';
+        return false;
+      }
+      const payload = {
+        map_name: mapName,
+        loop: wpLoopInput.checked,
+        stay_seconds: parseFloat(wpStayInput.value) || 0.0,
+        waypoints: waypoints.map((w, i) => ({
+          name: w.name || `航点${i + 1}`,
+          x: Number(w.x),
+          y: Number(w.y),
+          yaw_deg: Number(w.yaw_deg || 0),
+        })),
+      };
+      try {
+        const res = await fetch('/api/waypoints', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          document.getElementById('statusMsg').textContent = data.message || '保存航点失败';
+          return false;
+        }
+        waypoints = data.waypoints || waypoints;
+        setWaypointsDirty(false, '已保存');
+        document.getElementById('statusMsg').textContent = data.message || '航点已保存';
+        renderWaypointList();
+        return true;
+      } catch (e) {
+        document.getElementById('statusMsg').textContent = '保存航点请求失败: ' + e;
+        return false;
+      }
+    }
+
+    async function refreshMapPreview(mapName = '') {
+      const targetMap = mapName || mapSelect.value || '';
+      const q = targetMap ? `map_name=${encodeURIComponent(targetMap)}&` : '';
+      try {
+        const metaRes = await fetchWithTimeout(`/api/map_meta?${q}t=${Date.now()}`, {}, 1500);
+        if (metaRes.ok) {
+          const meta = await metaRes.json();
+          if (meta && meta.ok) {
+            mapMeta = meta;
+            mapResolutionInfo.textContent = `${meta.width}×${meta.height} (${meta.resolution}m/px)`;
+          }
+        }
+      } catch (_) {}
+      mapImageObj.src = `/api/map.png?${q}t=${Date.now()}`;
+    }
+
+    function drawMapCanvas() {
+      const cw = mapCanvas.width, ch = mapCanvas.height;
+      mapCtx.clearRect(0, 0, cw, ch);
+      if (!mapImageReady || !mapImageObj.naturalWidth || !mapImageObj.naturalHeight) {
+        mapDrawRect = null;
+        return;
+      }
+      const iw = mapImageObj.naturalWidth;
+      const ih = mapImageObj.naturalHeight;
+      const scale = Math.min(cw / iw, ch / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const dx = (cw - dw) / 2;
+      const dy = (ch - dh) / 2;
+      mapDrawRect = { x: dx, y: dy, w: dw, h: dh, iw, ih };
+
+      mapCtx.save();
+      mapCtx.imageSmoothingEnabled = false;
+      mapCtx.drawImage(mapImageObj, dx, dy, dw, dh);
+      mapCtx.restore();
+
+      if (!mapMeta || !mapMeta.ok) return;
+
+      const toCanvas = (wx, wy) => {
+        const p = worldToMapPixel(wx, wy, mapMeta);
+        return {
+          x: dx + (p.px / mapMeta.width) * dw,
+          y: dy + (p.py / mapMeta.height) * dh,
+        };
+      };
+
+      // 绘制地图原点 (0,0) 十字标记
+      const orig = toCanvas(0, 0);
+      if (orig.x >= dx - 20 && orig.x <= dx + dw + 20 && orig.y >= dy - 20 && orig.y <= dy + dh + 20) {
+        mapCtx.save();
+        mapCtx.strokeStyle = '#f59e0b';
+        mapCtx.lineWidth = 1.5;
+        mapCtx.beginPath();
+        mapCtx.moveTo(orig.x - 6, orig.y); mapCtx.lineTo(orig.x + 6, orig.y);
+        mapCtx.moveTo(orig.x, orig.y - 6); mapCtx.lineTo(orig.x, orig.y + 6);
+        mapCtx.stroke();
+        mapCtx.font = '10px monospace';
+        mapCtx.fillStyle = '#d97706';
+        mapCtx.fillText('(0,0)', orig.x + 7, orig.y - 4);
+        mapCtx.restore();
+      }
+
+      if (!waypoints || waypoints.length === 0) return;
+
+      // 绘制巡检连线
+      mapCtx.save();
+      mapCtx.setLineDash([5, 4]);
+      mapCtx.strokeStyle = '#0284c7';
+      mapCtx.lineWidth = 2;
+      mapCtx.beginPath();
+      waypoints.forEach((wp, i) => {
+        const pt = toCanvas(wp.x, wp.y);
+        if (i === 0) mapCtx.moveTo(pt.x, pt.y);
+        else mapCtx.lineTo(pt.x, pt.y);
+      });
+      if (wpLoopInput.checked && waypoints.length >= 2) {
+        const first = toCanvas(waypoints[0].x, waypoints[0].y);
+        mapCtx.lineTo(first.x, first.y);
+      }
+      mapCtx.stroke();
+      mapCtx.restore();
+
+      // 绘制航点编号圆点与朝向箭头
+      waypoints.forEach((wp, idx) => {
+        const pt = toCanvas(wp.x, wp.y);
+        const yawRad = (Number(wp.yaw_deg || 0) * Math.PI) / 180.0;
+        const ax = pt.x + Math.cos(yawRad) * 16;
+        const ay = pt.y - Math.sin(yawRad) * 16;
+
+        mapCtx.beginPath();
+        mapCtx.moveTo(pt.x, pt.y);
+        mapCtx.lineTo(ax, ay);
+        mapCtx.strokeStyle = '#16a34a';
+        mapCtx.lineWidth = 2.5;
+        mapCtx.stroke();
+
+        mapCtx.beginPath();
+        mapCtx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+        mapCtx.fillStyle = idx === 0 ? '#16a34a' : '#0284c7';
+        mapCtx.fill();
+        mapCtx.lineWidth = 1.5;
+        mapCtx.strokeStyle = '#ffffff';
+        mapCtx.stroke();
+
+        mapCtx.font = 'bold 10px sans-serif';
+        mapCtx.fillStyle = '#ffffff';
+        mapCtx.textAlign = 'center';
+        mapCtx.textBaseline = 'middle';
+        mapCtx.fillText(String(idx + 1), pt.x, pt.y + 0.5);
+      });
+    }
+
+    function clientToMapWorld(clientX, clientY) {
+      if (!mapDrawRect || !mapMeta || !mapMeta.ok) return null;
+      const rect = mapCanvas.getBoundingClientRect();
+      const cx = (clientX - rect.left) * (mapCanvas.width / rect.width);
+      const cy = (clientY - rect.top) * (mapCanvas.height / rect.height);
+      if (
+        cx < mapDrawRect.x || cx > mapDrawRect.x + mapDrawRect.w ||
+        cy < mapDrawRect.y || cy > mapDrawRect.y + mapDrawRect.h
+      ) {
+        return null;
+      }
+      const px = ((cx - mapDrawRect.x) / mapDrawRect.w) * mapMeta.width;
+      const py = ((cy - mapDrawRect.y) / mapDrawRect.h) * mapMeta.height;
+      return mapPixelToWorld(px, py, mapMeta);
+    }
+
+    mapCanvas.addEventListener('mousemove', (e) => {
+      const world = clientToMapWorld(e.clientX, e.clientY);
+      if (world) {
+        mapCoordHint.textContent = pickWaypointMode
+          ? `点击添加到此位置: x=${world.x.toFixed(2)}m, y=${world.y.toFixed(2)}m`
+          : `地图坐标: x=${world.x.toFixed(2)}m, y=${world.y.toFixed(2)}m`;
+      }
+    });
+
+    mapCanvas.addEventListener('click', (e) => {
+      if (!pickWaypointMode) return;
+      const world = clientToMapWorld(e.clientX, e.clientY);
+      if (!world) return;
+      const wx = Number(world.x.toFixed(2));
+      const wy = Number(world.y.toFixed(2));
+      let yawDeg = 0;
+      if (waypoints.length > 0) {
+        const prev = waypoints[waypoints.length - 1];
+        yawDeg = Math.round((Math.atan2(wy - prev.y, wx - prev.x) * 180) / Math.PI);
+      }
+      waypoints.push({
+        name: `航点${waypoints.length + 1}`,
+        x: wx,
+        y: wy,
+        yaw_deg: yawDeg,
+      });
+      setWaypointsDirty(true);
+      renderWaypointList();
+    });
+
+    btnPickMapWp.onclick = () => {
+      pickWaypointMode = !pickWaypointMode;
+      btnPickMapWp.classList.toggle('btn-pick-active', pickWaypointMode);
+      mapCanvas.classList.toggle('pick-mode', pickWaypointMode);
+      btnPickMapWp.textContent = pickWaypointMode ? '点选添加中(点击关闭)' : '地图点选添加';
+      mapCoordHint.textContent = pickWaypointMode
+        ? '请在右侧地图白色可通行区域点击添加航点'
+        : '提示: 开启“地图点选添加”后点击地图白色空地即可加入航点';
+    };
+
+    document.getElementById('btnAddWpManual').onclick = () => {
+      const prev = waypoints.length > 0 ? waypoints[waypoints.length - 1] : { x: 0, y: 0, yaw_deg: 0 };
+      waypoints.push({
+        name: `航点${waypoints.length + 1}`,
+        x: Number((Number(prev.x) + (waypoints.length > 0 ? 0.3 : 0.0)).toFixed(2)),
+        y: Number(Number(prev.y).toFixed(2)),
+        yaw_deg: Number(prev.yaw_deg || 0),
+      });
+      setWaypointsDirty(true);
+      renderWaypointList();
+    };
+
+    document.getElementById('btnAddWpPose').onclick = () => {
+      waypoints.push({
+        name: `航点${waypoints.length + 1}`,
+        x: Number(Number(latestOdom.x || 0).toFixed(2)),
+        y: Number(Number(latestOdom.y || 0).toFixed(2)),
+        yaw_deg: Math.round(Number(latestOdom.yaw_deg || 0)),
+      });
+      setWaypointsDirty(true);
+      renderWaypointList();
+    };
+
+    document.getElementById('btnClearWps').onclick = () => {
+      waypoints = [];
+      setWaypointsDirty(true);
+      renderWaypointList();
+    };
+
+    document.getElementById('btnSaveWps').onclick = () => saveWaypoints();
+    wpLoopInput.onchange = () => { setWaypointsDirty(true); drawMapCanvas(); };
+    wpStayInput.onchange = () => setWaypointsDirty(true);
+
+    mapSelect.onchange = () => {
+      const m = mapSelect.value;
+      loadWaypointsForMap(m);
+      if (m && currentMode !== 'mapping') {
+        lastPreviewMap = m;
+        refreshMapPreview(m);
+      }
+    };
+    document.getElementById('btnZeroImuYaw').onclick = () => {
+      if (latestImuData && latestImuData.yaw_deg !== undefined) {
+        imuYawOffsetRad = (Number(latestImuData.yaw_deg) * Math.PI) / 180.0;
+        drawImu3D(latestImuData);
+      }
+    };
+
+    function drawImu3D(imu) {
+      const w = imuCanvas.width, h = imuCanvas.height;
+      const cx = w / 2, cy = h / 2 - 4;
+      imuCtx.clearRect(0, 0, w, h);
+
+      const qRaw = (imu && imu.quat) ? imu.quat : { x: 0, y: 0, z: 0, w: 1 };
+      let qx = Number(qRaw.x || 0), qy = Number(qRaw.y || 0), qz = Number(qRaw.z || 0), qw = Number(qRaw.w !== undefined ? qRaw.w : 1);
+      const qn = Math.hypot(qx, qy, qz, qw);
+      if (qn < 1e-6) { qx = 0; qy = 0; qz = 0; qw = 1; }
+      else { qx /= qn; qy /= qn; qz /= qn; qw /= qn; }
+
+      // 左乘世界 Z 轴偏航归零四元数 q_off = (0, 0, sin(-off/2), cos(-off/2))
+      const oz = Math.sin(-imuYawOffsetRad * 0.5);
+      const ow = Math.cos(-imuYawOffsetRad * 0.5);
+      const rx = ow * qx - oz * qy;
+      const ry = ow * qy + oz * qx;
+      const rz = ow * qz + oz * qw;
+      const rw = ow * qw - oz * qz;
+
+      // 由四元数构造 3x3 旋转矩阵 (车体局部 -> 世界坐标系)
+      const xx = rx * rx, yy = ry * ry, zz = rz * rz;
+      const xy = rx * ry, xz = rx * rz, yz = ry * rz;
+      const wx = rw * rx, wy = rw * ry, wz = rw * rz;
+      const m00 = 1 - 2 * (yy + zz), m01 = 2 * (xy - wz),     m02 = 2 * (xz + wy);
+      const m10 = 2 * (xy + wz),     m11 = 1 - 2 * (xx + zz), m12 = 2 * (yz - wx);
+      const m20 = 2 * (xz - wy),     m21 = 2 * (yz + wx),     m22 = 1 - 2 * (xx + yy);
+
+      function rotPoint(lx, ly, lz) {
+        return [
+          m00 * lx + m01 * ly + m02 * lz,
+          m10 * lx + m11 * ly + m12 * lz,
+          m20 * lx + m21 * ly + m22 * lz,
+        ];
+      }
+
+      // 后方斜俯视投影 (ROS世界: +X前方, +Y左侧, +Z上方)
+      const camYaw = -0.42;
+      const camPitch = 0.44;
+      const cyaw = Math.cos(camYaw), syaw = Math.sin(camYaw);
+      const cpitch = Math.cos(camPitch), spitch = Math.sin(camPitch);
+      const fov = 5.2, scale = 58;
+
+      function projectWorld(p) {
+        const x1 = p[0] * cyaw - p[1] * syaw;
+        const y1 = p[0] * syaw + p[1] * cyaw;
+        const z1 = p[2];
+        const sx = -y1;
+        const sy = z1 * cpitch + x1 * spitch;
+        const depth = x1 * cpitch - z1 * spitch;
+        const k = fov / Math.max(0.8, fov + depth);
+        return {
+          x: cx + sx * k * scale,
+          y: cy - sy * k * scale,
+          depth,
+        };
+      }
+
+      // 1. 水平参考环 (z=0)
+      imuCtx.save();
+      imuCtx.beginPath();
+      const ringR = 1.05;
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const pt = projectWorld([Math.cos(a) * ringR, Math.sin(a) * ringR, 0]);
+        if (i === 0) imuCtx.moveTo(pt.x, pt.y);
+        else imuCtx.lineTo(pt.x, pt.y);
+      }
+      imuCtx.strokeStyle = 'rgba(51, 65, 85, 0.75)';
+      imuCtx.lineWidth = 1.2;
+      imuCtx.stroke();
+
+      const cardinal = [
+        { p: [ringR, 0, 0], t: '前' },
+        { p: [-ringR, 0, 0], t: '后' },
+        { p: [0, ringR, 0], t: '左' },
+        { p: [0, -ringR, 0], t: '右' },
+      ];
+      imuCtx.font = '10px sans-serif';
+      imuCtx.fillStyle = '#64748b';
+      imuCtx.textAlign = 'center';
+      imuCtx.textBaseline = 'middle';
+      for (const c of cardinal) {
+        const pt = projectWorld([c.p[0] * 1.15, c.p[1] * 1.15, 0]);
+        imuCtx.fillText(c.t, pt.x, pt.y);
+      }
+      imuCtx.restore();
+
+      // 2. 3D 车体/IMU 盒模型 (长1.15, 宽0.78, 高0.26)
+      const hx = 0.575, hy = 0.39, hz = 0.13;
+      const localVerts = [
+        [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
+        [-hx, -hy,  hz], [hx, -hy,  hz], [hx, hy,  hz], [-hx, hy,  hz],
+      ];
+      const worldVerts = localVerts.map((v) => rotPoint(v[0], v[1], v[2]));
+      const projVerts = worldVerts.map(projectWorld);
+
+      const faces = [
+        { idx: [4, 5, 6, 7], fill: 'rgba(56, 189, 248, 0.32)', stroke: '#38bdf8', top: true },
+        { idx: [0, 3, 2, 1], fill: 'rgba(15, 23, 42, 0.75)', stroke: '#334155' },
+        { idx: [1, 2, 6, 5], fill: 'rgba(34, 211, 238, 0.55)', stroke: '#67e8f9' }, // +X 车头
+        { idx: [3, 0, 4, 7], fill: 'rgba(245, 158, 11, 0.35)', stroke: '#f59e0b' }, // -X 车尾
+        { idx: [2, 3, 7, 6], fill: 'rgba(30, 58, 138, 0.45)', stroke: '#60a5fa' },  // +Y 左侧
+        { idx: [0, 1, 5, 4], fill: 'rgba(30, 58, 138, 0.35)', stroke: '#60a5fa' },  // -Y 右侧
+      ];
+      faces.forEach((f) => {
+        f.avgDepth = f.idx.reduce((acc, i) => acc + projVerts[i].depth, 0) / 4;
+      });
+      faces.sort((a, b) => a.avgDepth - b.avgDepth);
+
+      for (const f of faces) {
+        imuCtx.beginPath();
+        f.idx.forEach((vi, pos) => {
+          const pt = projVerts[vi];
+          if (pos === 0) imuCtx.moveTo(pt.x, pt.y);
+          else imuCtx.lineTo(pt.x, pt.y);
+        });
+        imuCtx.closePath();
+        imuCtx.fillStyle = f.fill;
+        imuCtx.fill();
+        imuCtx.lineWidth = 1.5;
+        imuCtx.strokeStyle = f.stroke;
+        imuCtx.stroke();
+
+        if (f.top) {
+          const aTail = projectWorld(rotPoint(-0.28, 0, hz + 0.01));
+          const aHead = projectWorld(rotPoint(0.42, 0, hz + 0.01));
+          const aL = projectWorld(rotPoint(0.20, 0.14, hz + 0.01));
+          const aR = projectWorld(rotPoint(0.20, -0.14, hz + 0.01));
+          imuCtx.beginPath();
+          imuCtx.moveTo(aTail.x, aTail.y);
+          imuCtx.lineTo(aHead.x, aHead.y);
+          imuCtx.lineTo(aL.x, aL.y);
+          imuCtx.moveTo(aHead.x, aHead.y);
+          imuCtx.lineTo(aR.x, aR.y);
+          imuCtx.strokeStyle = '#e0f2fe';
+          imuCtx.lineWidth = 2.2;
+          imuCtx.stroke();
+        }
+      }
+
+      // 3. 车体 RGB 坐标轴 (X红前, Y绿左, Z蓝上)
+      const originP = projectWorld(rotPoint(0, 0, 0));
+      const axes = [
+        { v: [0.85, 0, 0], color: '#f87171', label: 'X' },
+        { v: [0, 0.72, 0], color: '#4ade80', label: 'Y' },
+        { v: [0, 0, 0.68], color: '#60a5fa', label: 'Z' },
+      ];
+      imuCtx.font = 'bold 11px monospace';
+      imuCtx.textAlign = 'center';
+      imuCtx.textBaseline = 'middle';
+      for (const ax of axes) {
+        const ep = projectWorld(rotPoint(ax.v[0], ax.v[1], ax.v[2]));
+        imuCtx.beginPath();
+        imuCtx.moveTo(originP.x, originP.y);
+        imuCtx.lineTo(ep.x, ep.y);
+        imuCtx.strokeStyle = ax.color;
+        imuCtx.lineWidth = 2;
+        imuCtx.stroke();
+        imuCtx.fillStyle = ax.color;
+        imuCtx.fillText(ax.label, ep.x + (ep.x - originP.x) * 0.14, ep.y + (ep.y - originP.y) * 0.14);
+      }
+
+      // 4. 左上角在线状态与数据源标签
+      const online = Boolean(imu && imu.online);
+      const srcLabel = online ? `在线 (${imu.source || '/imu'})` : 'IMU 离线';
+      imuCtx.textAlign = 'left';
+      imuCtx.textBaseline = 'top';
+      imuCtx.font = '11px sans-serif';
+      imuCtx.fillStyle = online ? '#4ade80' : '#f87171';
+      imuCtx.fillText(srcLabel, 10, 8);
+
+      // 5. 底部偏航角速度 ωz 极性条 (便于验证左转 gz>0)
+      const gz = (imu && imu.gyro) ? Number(imu.gyro.z || 0) : 0;
+      const barY = h - 14;
+      const barW = 140;
+      const barX = (w - barW) / 2;
+      imuCtx.fillStyle = '#0f172a';
+      imuCtx.fillRect(barX, barY, barW, 6);
+      imuCtx.strokeStyle = '#334155';
+      imuCtx.lineWidth = 1;
+      imuCtx.strokeRect(barX, barY, barW, 6);
+      const normGz = Math.max(-1, Math.min(1, gz / 1.5));
+      if (Math.abs(normGz) > 0.02) {
+        const fillW = Math.abs(normGz) * (barW / 2);
+        const fx = normGz > 0 ? (w / 2 - fillW) : (w / 2);
+        imuCtx.fillStyle = normGz > 0 ? '#38bdf8' : '#f59e0b';
+        imuCtx.fillRect(fx, barY + 1, fillW, 4);
+      }
+      imuCtx.font = '10px monospace';
+      imuCtx.fillStyle = '#94a3b8';
+      imuCtx.textAlign = 'left';
+      imuCtx.textBaseline = 'bottom';
+      imuCtx.fillText('左转+', barX - 34, barY + 8);
+      imuCtx.textAlign = 'right';
+      imuCtx.fillText('右转-', barX + barW + 34, barY + 8);
+    }
+
+    function updateImuPanel(imu) {
+      if (!imu) return;
+      latestImuData = imu;
+      const online = Boolean(imu.online);
+      const srcEl = document.getElementById('imuSourceText');
+      if (online) {
+        srcEl.textContent = `${imu.source || '/imu'} (${imu.age_ms ?? 0}ms)`;
+        srcEl.style.color = '#4ade80';
+      } else {
+        srcEl.textContent = imu.source ? `${imu.source} 超时` : '未检测到数据';
+        srcEl.style.color = '#f87171';
+      }
+
+      const rawYawDeg = Number(imu.yaw_deg || 0);
+      let dispYaw = rawYawDeg - (imuYawOffsetRad * 180) / Math.PI;
+      while (dispYaw > 180) dispYaw -= 360;
+      while (dispYaw < -180) dispYaw += 360;
+      document.getElementById('imuRpy').textContent =
+        `${Number(imu.roll_deg || 0).toFixed(1)}°, ${Number(imu.pitch_deg || 0).toFixed(1)}°, ${dispYaw.toFixed(1)}°`;
+
+      const g = imu.gyro || {};
+      document.getElementById('imuGyro').textContent =
+        `${Number(g.x || 0).toFixed(2)}, ${Number(g.y || 0).toFixed(2)}, ${Number(g.z || 0).toFixed(2)}`;
+
+      const a = imu.accel || {};
+      document.getElementById('imuAccel').textContent =
+        `${Number(a.x || 0).toFixed(2)}, ${Number(a.y || 0).toFixed(2)}, ${Number(a.z || 0).toFixed(2)}`;
+
+      const q = imu.quat || {};
+      document.getElementById('imuQuat').textContent =
+        `${Number(q.w !== undefined ? q.w : 1).toFixed(2)}, ${Number(q.x || 0).toFixed(2)}, ${Number(q.y || 0).toFixed(2)}, ${Number(q.z || 0).toFixed(2)}`;
+
+      drawImu3D(imu);
+    }
+
+    async function fetchImu() {
+      if (imuInFlight) return;
+      imuInFlight = true;
+      try {
+        const res = await fetchWithTimeout('/api/imu', {}, 600);
+        if (res.ok) {
+          const imu = await res.json();
+          updateImuPanel(imu);
+        }
+      } catch (_) {
+        // 静默忽略单次轮询超时
+      } finally {
+        imuInFlight = false;
+      }
+    }
+
+    function drawRadar(points) {
+      const w = radarCanvas.width, h = radarCanvas.height;
+      const cx = w / 2, cy = h / 2;
+      const maxRangeM = 4.0;
+      const scale = (w / 2 - 12) / maxRangeM;
+
+      radarCtx.clearRect(0, 0, w, h);
+
+      // 同心圆标尺 (1m, 2m, 3m, 4m)
+      radarCtx.strokeStyle = '#1e293b';
+      radarCtx.lineWidth = 1;
+      for (let r = 1; r <= 4; r++) {
+        radarCtx.beginPath();
+        radarCtx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+        radarCtx.stroke();
+      }
+
+      // 车体三角 (朝上为正前方)
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy - 9);
+      radarCtx.lineTo(cx - 6, cy + 7);
+      radarCtx.lineTo(cx + 6, cy + 7);
+      radarCtx.closePath();
+      radarCtx.fillStyle = '#38bdf8';
+      radarCtx.fill();
+
+      // 激光点云 (ROS坐标系: angle=0 为正前方即画布上方 -Y, angle>0 为左侧即画布 -X)
+      if (!points || points.length === 0) return;
+      radarCtx.fillStyle = '#f87171';
+      for (const pt of points) {
+        const ang = pt[0];
+        const dist = pt[1];
+        if (dist <= 0 || dist > maxRangeM) continue;
+        const px = cx - Math.sin(ang) * dist * scale;
+        const py = cy - Math.cos(ang) * dist * scale;
+        radarCtx.fillRect(px - 1.5, py - 1.5, 3, 3);
+      }
+    }
+
+    function updateMapSelect(maps, activeMap) {
+      const sel = document.getElementById('mapSelect');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      if (!maps || maps.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '-- 暂无已保存地图 --';
+        sel.appendChild(opt);
+        return;
+      }
+      for (const m of maps) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      }
+      if (maps.includes(prev)) sel.value = prev;
+      else if (activeMap && maps.includes(activeMap)) sel.value = activeMap;
+      else sel.value = maps[0];
+    }
+
+    let lastStatusMsg = '';
+    async function fetchStatus() {
+      if (statusInFlight) return;
+      statusInFlight = true;
+      try {
+        const res = await fetchWithTimeout('/api/status', {}, 1500);
+        const data = await res.json();
+
+        document.getElementById('connDot').classList.add('online');
+        document.getElementById('connText').textContent = '在线';
+
+        currentMode = data.mode || 'manual';
+        document.getElementById('modeBadge').textContent = MODE_NAMES[currentMode] || currentMode;
+
+        document.querySelectorAll('[data-mode]').forEach((btn) => {
+          const m = btn.getAttribute('data-mode');
+          btn.className = 'btn' + (m === currentMode ? ` active-${m}` : '');
+        });
+
+        document.getElementById('panelMapping').style.display = (currentMode === 'mapping') ? 'flex' : 'none';
+        if (isJoystickAllowed()) {
+          joyBox.classList.remove('joystick-locked');
+        } else {
+          joyBox.classList.add('joystick-locked');
+        }
+        drawJoystick();
+
+        const o = data.odom || {};
+        latestOdom = {
+          x: Number(o.x || 0),
+          y: Number(o.y || 0),
+          yaw_deg: Number(o.yaw_deg || 0),
+        };
+        document.getElementById('telVx').textContent = Number(o.vx || 0).toFixed(2);
+        document.getElementById('telWz').textContent = Number(o.wz || 0).toFixed(2);
+        document.getElementById('telPose').textContent =
+          `${Number(o.x || 0).toFixed(2)}, ${Number(o.y || 0).toFixed(2)}, ${Math.round(o.yaw_deg || 0)}°`;
+        document.getElementById('telFront').textContent =
+          (data.front_min_m !== null && data.front_min_m !== undefined) ? Number(data.front_min_m).toFixed(2) : '--';
+
+        if (data.last_message && data.last_message !== lastStatusMsg) {
+          lastStatusMsg = data.last_message;
+          document.getElementById('statusMsg').textContent = data.last_message;
+        }
+
+        updateMapSelect(data.maps, data.active_map);
+        const selMap = mapSelect.value;
+        if (selMap && selMap !== loadedWaypointsMap && !waypointsDirty) {
+          loadWaypointsForMap(selMap);
+        }
+        drawRadar(data.scan_points);
+        if (data.imu) {
+          updateImuPanel(data.imu);
+        }
+
+        if (currentMode === 'mapping' || currentMode === 'patrol') {
+          if (data.has_map_img) {
+            mapCanvas.style.display = 'block';
+            mapPlaceholder.style.display = 'none';
+          }
+        } else if (selMap) {
+          if (selMap !== lastPreviewMap) {
+            lastPreviewMap = selMap;
+            refreshMapPreview(selMap);
+          }
+        } else {
+          mapCanvas.style.display = 'none';
+          mapPlaceholder.style.display = 'block';
+        }
+      } catch (_) {
+        document.getElementById('connDot').classList.remove('online');
+        document.getElementById('connText').textContent = '离线';
+      } finally {
+        statusInFlight = false;
+      }
+    }
+
+    drawJoystick();
+    drawImu3D(null);
+    fetchStatus();
+    fetchImu();
+    setInterval(fetchStatus, 500);
+    setInterval(fetchImu, 100);
+    setInterval(() => {
+      if (currentMode === 'mapping' || currentMode === 'patrol') {
+        refreshMapPreview(mapSelect.value);
+      }
+    }, 2000);
+  </script>
+</body>
+</html>

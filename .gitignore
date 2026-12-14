@@ -1,0 +1,30 @@
+# ROS2 colcon build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# Keil / STM32 build artifacts
+*.o
+*.d
+*.crf
+*.axf
+*.lst
+*.map
+*.uvguix.*
+Objects/
+Listings/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp

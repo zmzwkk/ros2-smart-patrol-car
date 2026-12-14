@@ -1,0 +1,290 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="patrol_car">
+
+  <!-- 车身尺寸参数 (4WD 智能巡检小车: Gazebo 中采用中置双驱 + 前后无摩擦万向球保证零半径原地转向) -->
+  <xacro:property name="chassis_length" value="0.22"/>
+  <xacro:property name="chassis_width" value="0.16"/>
+  <xacro:property name="chassis_height" value="0.06"/>
+  <xacro:property name="chassis_mass" value="1.5"/>
+
+  <xacro:property name="wheel_radius" value="0.0325"/>
+  <xacro:property name="wheel_width" value="0.025"/>
+  <xacro:property name="wheel_mass" value="0.15"/>
+  <xacro:property name="wheel_y_offset" value="0.09"/>
+  <!-- 轮中心相对 base_link 的 Z 偏移: -0.05(base_link离地) + 0.0325(轮半径) = -0.0175 -->
+  <xacro:property name="wheel_z_offset" value="-0.0175"/>
+
+  <xacro:property name="caster_radius" value="0.015"/>
+  <xacro:property name="caster_mass" value="0.05"/>
+  <xacro:property name="caster_x_offset" value="0.08"/>
+  <!-- 支撑球中心相对 base_link 的 Z 偏移: -0.05 + 0.015 = -0.035 -->
+  <xacro:property name="caster_z_offset" value="-0.035"/>
+
+  <!-- 材质 -->
+  <material name="blue_chassis">
+    <color rgba="0.15 0.45 0.75 1.0"/>
+  </material>
+  <material name="dark_wheel">
+    <color rgba="0.15 0.15 0.15 1.0"/>
+  </material>
+  <material name="caster_silver">
+    <color rgba="0.75 0.75 0.75 1.0"/>
+  </material>
+  <material name="lidar_black">
+    <color rgba="0.08 0.08 0.08 1.0"/>
+  </material>
+  <material name="imu_green">
+    <color rgba="0.1 0.7 0.25 1.0"/>
+  </material>
+
+  <!-- 1. base_footprint (无惯量根坐标系，贴地) -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0.0 0.0 0.05" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 2. base_link 车体底盘 -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="blue_chassis"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${chassis_mass}"/>
+      <inertia ixx="0.00365" ixy="0.0" ixz="0.0"
+               iyy="0.00650" iyz="0.0"
+               izz="0.00925"/>
+    </inertial>
+  </link>
+
+  <gazebo reference="base_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+
+  <!-- 3. 左右中置差速驱动轮 -->
+  <xacro:macro name="drive_wheel" params="name y_pos">
+    <link name="${name}_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="dark_wheel"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+        <mass value="${wheel_mass}"/>
+        <inertia ixx="0.0000474" ixy="0.0" ixz="0.0"
+                 iyy="0.0000474" iyz="0.0"
+                 izz="0.0000792"/>
+      </inertial>
+    </link>
+
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="0.0 ${y_pos} ${wheel_z_offset}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+
+    <gazebo reference="${name}_link">
+      <material>Gazebo/DarkGrey</material>
+      <mu1>1.5</mu1>
+      <mu2>1.5</mu2>
+      <kp>1000000.0</kp>
+      <kd>10.0</kd>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:drive_wheel name="left_wheel"  y_pos="${wheel_y_offset}"/>
+  <xacro:drive_wheel name="right_wheel" y_pos="-${wheel_y_offset}"/>
+
+  <!-- 3B. 前后无摩擦万向支撑球 -->
+  <xacro:macro name="support_caster" params="name x_pos">
+    <link name="${name}_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+        <material name="caster_silver"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="${caster_mass}"/>
+        <inertia ixx="0.0000045" ixy="0.0" ixz="0.0"
+                 iyy="0.0000045" iyz="0.0"
+                 izz="0.0000045"/>
+      </inertial>
+    </link>
+
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${x_pos} 0.0 ${caster_z_offset}" rpy="0 0 0"/>
+    </joint>
+
+    <gazebo reference="${name}_link">
+      <material>Gazebo/Grey</material>
+      <mu1>0.001</mu1>
+      <mu2>0.001</mu2>
+      <kp>1000000.0</kp>
+      <kd>10.0</kd>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:support_caster name="front_caster" x_pos="${caster_x_offset}"/>
+  <xacro:support_caster name="rear_caster"  x_pos="-${caster_x_offset}"/>
+
+  <!-- 4. YDLidar X3 激光雷达 (仿真中 yaw=0 使 0 度方向正对车头 +X) -->
+  <link name="laser">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.028" length="0.036"/>
+      </geometry>
+      <material name="lidar_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.028" length="0.036"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.12"/>
+      <inertia ixx="0.0000365" ixy="0.0" ixz="0.0"
+               iyy="0.0000365" iyz="0.0"
+               izz="0.0000470"/>
+    </inertial>
+  </link>
+
+  <joint name="base_to_laser" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <origin xyz="0.04 0.0 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <gazebo reference="laser">
+    <material>Gazebo/FlatBlack</material>
+    <sensor type="ray" name="ydlidar_x3">
+      <pose>0 0 0 0 0 0</pose>
+      <visualize>false</visualize>
+      <update_rate>10</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>8.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.005</stddev>
+        </noise>
+      </ray>
+      <plugin name="gazebo_ros_laser" filename="libgazebo_ros_ray_sensor.so">
+        <ros>
+          <remapping>~/out:=scan</remapping>
+        </ros>
+        <output_type>sensor_msgs/LaserScan</output_type>
+        <frame_name>laser</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- 5. MPU6050 IMU -->
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.02 0.02 0.006"/>
+      </geometry>
+      <material name="imu_green"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="0.000001" ixy="0.0" ixz="0.0"
+               iyy="0.000001" iyz="0.0"
+               izz="0.000001"/>
+    </inertial>
+  </link>
+
+  <joint name="base_to_imu" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.06" rpy="0 0 0"/>
+  </joint>
+
+  <gazebo reference="imu_link">
+    <sensor type="imu" name="mpu6050_imu">
+      <always_on>true</always_on>
+      <update_rate>50</update_rate>
+      <plugin name="gazebo_ros_imu" filename="libgazebo_ros_imu_sensor.so">
+        <ros>
+          <remapping>~/out:=imu/data</remapping>
+        </ros>
+        <frame_name>imu_link</frame_name>
+        <initial_orientation_as_reference>false</initial_orientation_as_reference>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- 6. Gazebo 差速驱动插件 -->
+  <gazebo>
+    <plugin name="patrol_diff_drive" filename="libgazebo_ros_diff_drive.so">
+      <ros>
+        <remapping>cmd_vel:=cmd_vel</remapping>
+        <remapping>odom:=odom</remapping>
+      </ros>
+      <update_rate>50</update_rate>
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>0.18</wheel_separation>
+      <wheel_diameter>0.065</wheel_diameter>
+      <max_wheel_torque>20.0</max_wheel_torque>
+      <max_wheel_acceleration>2.0</max_wheel_acceleration>
+      <publish_odom>true</publish_odom>
+      <publish_odom_tf>true</publish_odom_tf>
+      <publish_wheel_tf>true</publish_wheel_tf>
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+    </plugin>
+  </gazebo>
+
+</robot>
